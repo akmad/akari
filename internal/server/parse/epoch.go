@@ -472,4 +472,8 @@ package parse
 // openai/-qualified. Sessions on them were priced at zero. Rebuild existing
 // sessions to replace unknown costs and recompute cache savings. Golden fixtures
 // use none of these models and are unchanged.
-const Epoch = 43
+//
+// Epoch 43 -> 44: carry the fork's OMP and selected OpenCode v2 reducers onto
+// upstream v0.8.5. Rebuild their historical projections with the current pricing
+// and usage-tier fields, alongside the upstream epoch 43 rebuild.
+const Epoch = 44

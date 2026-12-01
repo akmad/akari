@@ -67,6 +67,7 @@
       "CostUSD": 0.012,
       "CostSource": "provider",
       "ModelNamePublic": true,
+      "LongContext": false,
       "OccurredAt": "1970-01-01T00:00:01.2Z",
       "DedupKey": "a",
       "SourceOffset": 358,
@@ -77,7 +78,7 @@
     {
       "MessageOrdinal": 0,
       "SHA256": "",
-      "Body": "hello",
+      "Body": "aGVsbG8=",
       "Bytes": 5,
       "MediaType": "text/plain",
       "Filename": "hello.txt"

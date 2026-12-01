@@ -72,7 +72,7 @@ export interface components {
             Users: components["schemas"]["Breakdown"][];
         };
         AnnounceSession: {
-            agent: "claude" | "codex" | "pi" | "cursor" | "grok" | "opencode";
+            agent: "claude" | "codex" | "pi" | "omp" | "cursor" | "grok" | "opencode";
             cwd?: string;
             git_branch?: string;
             /** @default "remote" */
