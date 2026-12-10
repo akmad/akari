@@ -158,6 +158,7 @@ func TestExtractionParity(t *testing.T) {
 		{"cursor", AgentCursor, loadFixture(t, "cursor.jsonl")},
 		{"grok", AgentGrok, loadFixture(t, "grok.jsonl")},
 		{"opencode", AgentOpenCode, loadFixture(t, "opencode.jsonl")},
+		{"antigravity", AgentAntigravity, loadFixture(t, "antigravity.jsonl")},
 		{"claude-image", AgentClaude, claudeImageTranscript()},
 		{"codex-image", AgentCodex, codexImageTranscript()},
 	}
@@ -189,6 +190,7 @@ func TestRoundTripProjection(t *testing.T) {
 		{"cursor", AgentCursor, loadFixture(t, "cursor.jsonl")},
 		{"grok", AgentGrok, loadFixture(t, "grok.jsonl")},
 		{"opencode", AgentOpenCode, loadFixture(t, "opencode.jsonl")},
+		{"antigravity", AgentAntigravity, loadFixture(t, "antigravity.jsonl")},
 		{"claude-image", AgentClaude, claudeImageTranscript()},
 		{"codex-image", AgentCodex, codexImageTranscript()},
 	}

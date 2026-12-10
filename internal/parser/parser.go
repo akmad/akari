@@ -40,11 +40,11 @@ func toolCategory(name string) string {
 	switch strings.ToLower(name) {
 	case "read", "readfile", "read_file", "view", "cat":
 		return "read"
-	case "write", "writefile", "create":
+	case "write", "writefile", "write_file", "create":
 		return "write"
-	case "edit", "apply_patch", "applypatch", "str_replace", "strreplace", "search_replace", "multiedit":
+	case "edit", "edit_file", "apply_patch", "applypatch", "str_replace", "strreplace", "search_replace", "multiedit":
 		return "edit"
-	case "bash", "shell", "shell_command", "exec_command", "run", "execute", "run_terminal_command":
+	case "bash", "shell", "shell_command", "exec_command", "run", "run_command", "execute", "run_terminal_command":
 		return "bash"
 	case "glob", "grep", "search", "find", "rg", "codebase_search":
 		return "search"

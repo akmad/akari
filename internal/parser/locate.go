@@ -78,6 +78,8 @@ func LocateToolBodies(ctx context.Context, agent Agent, f io.ReaderAt, lineOff, 
 		return locateGrok(src, emit)
 	case AgentOpenCode:
 		return locateOpenCode(src, emit)
+	case AgentAntigravity:
+		return locateAntigravity(src, emit)
 	default:
 		return nil
 	}
@@ -432,6 +434,50 @@ func (s *lineSource) locateCodexResult(path []Step, emit func(BodyLocation) erro
 		return fmt.Errorf("read codex result banner: %w", err)
 	}
 	return emit(loc)
+}
+
+// locateAntigravity finds Antigravity tool inputs (PLANNER_RESPONSE
+// tool_calls[].args) and tool outputs (GENERIC content, preserving banner
+// failure status). It is the streaming twin of antigravityBodyFields.
+func locateAntigravity(s *lineSource, emit func(BodyLocation) error) error {
+	typ, err := s.topType(Key("type"))
+	if err != nil {
+		return err
+	}
+	switch typ {
+	case "PLANNER_RESPONSE":
+		return WalkArrayElements(s.ctx, []Step{Key("tool_calls")}, []Step{Key("args")}, s.reader(),
+			func(_ int, _ ValueSpan, subs map[Step]ValueSpan) error {
+				sp, ok := subs[Key("args")]
+				if !ok || sp.End <= sp.Start {
+					return nil
+				}
+				loc := BodyLocation{Span: sp, Kind: BodyRaw, Media: "application/json"}
+				if loc.FilePath, loc.Detail, err = s.inputProjections(sp, BodyRaw, "application/json"); err != nil {
+					return err
+				}
+				return emit(loc)
+			})
+	case "GENERIC":
+		spans, err := s.locate([][]Step{{Key("content")}})
+		if err != nil {
+			return err
+		}
+		sp, ok := spans[0]
+		if !ok || sp.End <= sp.Start {
+			return nil
+		}
+		loc, ok, err := s.classifyResult(sp)
+		if err != nil || !ok {
+			return err
+		}
+		loc.IsError, err = antigravityResultReaderIsErr(CanonicalBodyReader(s.ctx, s.f, s.base, sp, loc.Kind))
+		if err != nil {
+			return fmt.Errorf("read antigravity result banner: %w", err)
+		}
+		return emit(loc)
+	}
+	return nil
 }
 
 // locateImage emits the base64 image at a single fixed path as a BodyBase64 body,

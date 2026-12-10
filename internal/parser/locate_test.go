@@ -267,3 +267,19 @@ func TestLocateOpenCodeBodies(t *testing.T) {
 		locateParity(t, AgentOpenCode, c)
 	}
 }
+
+// TestLocateAntigravityBodies checks Antigravity PLANNER_RESPONSE tool_calls
+// inputs and GENERIC result bodies (including banner-derived error status)
+// against the buffered extractor oracle.
+func TestLocateAntigravityBodies(t *testing.T) {
+	cases := []string{
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"read_file","args":{"Path":"/home/grace/app.go","StartLine":1}},{"name":"run_command","args":{"CommandLine":"go test ./...","toolSummary":"Run tests"}}]}`,
+		`{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","content":"Created At: t1\nCompleted At: t2\nCommand exited with code 0.\n\nok"}`,
+		`{"step_index":3,"source":"MODEL","type":"GENERIC","status":"DONE","content":"Created At: t1\nCompleted At: t2\nCommand exited with code 127.\n\nnot found"}`,
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","content":"no tool body"}`,
+		`{"step_index":4,"source":"SYSTEM","type":"SYSTEM_MESSAGE","status":"DONE","content":"notice"}`,
+	}
+	for _, c := range cases {
+		locateParity(t, AgentAntigravity, c)
+	}
+}

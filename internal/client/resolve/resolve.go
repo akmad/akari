@@ -13,6 +13,7 @@ package resolve
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
@@ -26,6 +27,7 @@ import (
 	"github.com/jssblck/akari/internal/gitremote"
 	"github.com/tidwall/gjson"
 	"golang.org/x/sync/singleflight"
+	_ "modernc.org/sqlite"
 )
 
 // errNotSession marks a file whose header could be read but carries no
@@ -551,6 +553,8 @@ func PeekHeader(f discover.File) (Header, error) {
 		if err := grokPathHeader(f, &h); err != nil {
 			return Header{}, err
 		}
+	case "antigravity":
+		antigravityPathHeader(f, &h)
 	}
 
 	h.SourceID = sourceID(f, h.sessionID)
@@ -610,6 +614,76 @@ func grokPathHeader(f discover.File, h *Header) error {
 		}
 	}
 	return nil
+}
+
+// antigravityPathHeader fills the header fields Antigravity's
+// transcript_full.jsonl omits: the conversation id (from the directory layout
+// .../brain/<conversation-id>/.system_generated/logs/transcript_full.jsonl) and
+// the workspace path (from the sibling conversation_summaries.db SQLite store).
+// A missing, symlinked, or unreadable database leaves cwd empty so the session
+// resolves as orphaned rather than failing sync.
+func antigravityPathHeader(f discover.File, h *Header) {
+	// Walk up from .../<conv-id>/.system_generated/logs/transcript_full.jsonl.
+	logsDir := filepath.Dir(f.Path)
+	sysDir := filepath.Dir(logsDir)
+	convDir := filepath.Dir(sysDir)
+	convID := filepath.Base(convDir)
+	if convID == "" || convID == "." || convID == string(filepath.Separator) {
+		return
+	}
+	h.sessionID = convID
+
+	brainDir := filepath.Dir(convDir)
+	appDataDir := filepath.Dir(brainDir)
+	dbPath := filepath.Join(appDataDir, "conversation_summaries.db")
+	info, err := os.Lstat(dbPath)
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return
+	}
+	abs, err := filepath.Abs(dbPath)
+	if err != nil {
+		return
+	}
+	dsn := "file:" + filepath.ToSlash(abs) + "?mode=ro&_pragma=busy_timeout(5000)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return
+	}
+	defer db.Close()
+
+	var rawURIs string
+	if err := db.QueryRow(
+		`SELECT workspace_uris FROM conversation_summaries WHERE conversation_id = ? LIMIT 1`,
+		convID,
+	).Scan(&rawURIs); err != nil {
+		return
+	}
+	for _, u := range gjson.Parse(rawURIs).Array() {
+		if cwd := fileURIToPath(u.String()); cwd != "" {
+			h.Cwd = cwd
+			return
+		}
+	}
+}
+
+// fileURIToPath decodes a file:// URI (as stored in Antigravity's
+// workspace_uris JSON array) to a local absolute filesystem path, or "" if it
+// is not a valid local file URI.
+func fileURIToPath(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "file" {
+		return ""
+	}
+	p := u.Path
+	// Windows file URIs look like file:///C:/Users/... where u.Path starts with /C:/.
+	if len(p) >= 3 && p[0] == '/' && p[2] == ':' {
+		p = p[1:]
+	}
+	p = filepath.FromSlash(p)
+	if strings.HasPrefix(p, "/") || (len(p) > 1 && p[1] == ':') {
+		return p
+	}
+	return ""
 }
 
 // openSameFile opens path and verifies the opened file is the same filesystem
@@ -690,6 +764,15 @@ func sessionSignature(agent string, e gjson.Result) bool {
 			return e.Get("id").Exists()
 		}
 		return e.Get("type").String() == "message" && e.Get("data.role").Exists()
+	case "antigravity":
+		if !e.Get("step_index").Exists() || !e.Get("source").Exists() {
+			return false
+		}
+		switch e.Get("type").String() {
+		case "USER_INPUT", "PLANNER_RESPONSE", "GENERIC", "SYSTEM_MESSAGE":
+			return true
+		}
+		return false
 	}
 	return false
 }
@@ -745,6 +828,10 @@ func applyHeaderLine(agent string, e gjson.Result, h *Header) {
 		if v := e.Get("id").String(); v != "" {
 			h.sessionID = v
 		}
+	case "antigravity":
+		// Neither cwd nor conversation id lives inside transcript_full.jsonl;
+		// both come from the path and sibling conversation_summaries.db (see
+		// antigravityPathHeader).
 	}
 }
 

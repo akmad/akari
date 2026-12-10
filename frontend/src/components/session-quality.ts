@@ -148,6 +148,7 @@ const thinkingBytesPerToken: Record<string, number> = {
   pi: 4.0,
   grok: 4.0,
   opencode: 4.0,
+  antigravity: 4.0,
 };
 
 export function thinkingBytesPerTokenFor(agent: string): number {

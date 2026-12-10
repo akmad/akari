@@ -117,6 +117,11 @@ func TestMatches(t *testing.T) {
 		{"grok", "sess/updates.jsonl", true},
 		{"grok", "sess/other.jsonl", false},
 		{"pi", "sess.jsonl", true},
+		{"antigravity", "hash/antigravity-acp/brain/conv-1/.system_generated/logs/transcript_full.jsonl", true},
+		{"antigravity", "conv-1/.system_generated/logs/transcript_full.jsonl", true},
+		{"antigravity", "conv-1/.system_generated/logs/transcript.jsonl", false},
+		{"antigravity", "conv-1/.system_generated/logs/chunks/transcript_full/0.jsonl", false},
+		{"antigravity", "conv-1/transcript_full.jsonl", false},
 	}
 	for _, c := range cases {
 		if got := Matches(c.agent, c.path); got != c.want {
@@ -318,6 +323,8 @@ func TestRoots(t *testing.T) {
 		{Agent: "cursor", Dir: filepath.Join(home, ".cursor", "projects"), Optional: true},
 		{Agent: "grok", Dir: filepath.Join(home, ".grok", "sessions"), Optional: true},
 		{Agent: "opencode", Dir: filepath.Join(home, ".local", "share", "opencode"), Optional: true},
+		{Agent: "antigravity", Dir: filepath.Join(home, ".t3", "userdata", "providers", "antigravity"), Optional: true},
+		{Agent: "antigravity", Dir: filepath.Join(home, ".gemini", "antigravity", "brain"), Optional: true},
 		{Agent: "pi", Dir: "/extra/pi"},
 		{Agent: "claude", Dir: "/mnt/linked-claude", FollowRootLink: true},
 	}
@@ -346,5 +353,34 @@ func TestRoots(t *testing.T) {
 	// PI_DIR points at the pi home; sessions live under agent/sessions.
 	if roots[2] != (Root{Agent: "pi", Dir: filepath.Join("/custom/pihome", "agent", "sessions")}) {
 		t.Errorf("pi override = %v", roots[2])
+	}
+}
+
+func TestDiscoverAntigravity(t *testing.T) {
+	dir := t.TempDir()
+	t3Root := filepath.Join(dir, "t3-ag")
+	standaloneRoot := filepath.Join(dir, "gemini-brain")
+
+	t3Full := filepath.Join(t3Root, "abc123", "antigravity-acp", "brain", "conv-t3", ".system_generated", "logs", "transcript_full.jsonl")
+	t3Compact := filepath.Join(t3Root, "abc123", "antigravity-acp", "brain", "conv-t3", ".system_generated", "logs", "transcript.jsonl")
+	t3Chunk := filepath.Join(t3Root, "abc123", "antigravity-acp", "brain", "conv-t3", ".system_generated", "logs", "chunks", "transcript_full", "0.jsonl")
+	standaloneFull := filepath.Join(standaloneRoot, "conv-std", ".system_generated", "logs", "transcript_full.jsonl")
+	for _, p := range []string{t3Full, t3Compact, t3Chunk, standaloneFull} {
+		write(t, p)
+	}
+
+	files, _, err := Discover([]Root{
+		{Agent: "antigravity", Dir: t3Root},
+		{Agent: "antigravity", Dir: standaloneRoot},
+	}, Excluder{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 {
+		t.Fatalf("discovered %d files (%+v), want 2", len(files), files)
+	}
+	got := map[string]bool{files[0].Path: true, files[1].Path: true}
+	if !got[t3Full] || !got[standaloneFull] {
+		t.Fatalf("discovered %+v, want %s and %s", files, t3Full, standaloneFull)
 	}
 }

@@ -13,18 +13,19 @@ import (
 type Agent string
 
 const (
-	AgentClaude   Agent = "claude"
-	AgentCodex    Agent = "codex"
-	AgentPi       Agent = "pi"
-	AgentCursor   Agent = "cursor"
-	AgentGrok     Agent = "grok"
-	AgentOpenCode Agent = "opencode"
+	AgentClaude      Agent = "claude"
+	AgentCodex       Agent = "codex"
+	AgentPi          Agent = "pi"
+	AgentCursor      Agent = "cursor"
+	AgentGrok        Agent = "grok"
+	AgentOpenCode    Agent = "opencode"
+	AgentAntigravity Agent = "antigravity"
 )
 
 // Agents lists every supported format. Validation outside the parser (the announce
 // endpoint) derives from it, so this enum stays the one owner of "which agent
 // formats exist" and a format the parser handles is never rejected at announce.
-var Agents = []Agent{AgentClaude, AgentCodex, AgentPi, AgentCursor, AgentGrok, AgentOpenCode}
+var Agents = []Agent{AgentClaude, AgentCodex, AgentPi, AgentCursor, AgentGrok, AgentOpenCode, AgentAntigravity}
 
 // providerModel keeps the serving provider in the model identity when an agent
 // records it. Provider-qualified IDs let pricing distinguish two routes that use

@@ -72,7 +72,7 @@ func (e Excluder) ExcludedDir(path string) bool {
 // workflow files (which all carry their parent's sessionId inside) avoid
 // colliding on a single source id.
 type File struct {
-	Agent string // claude | codex | pi | cursor | grok | opencode
+	Agent string // claude | codex | pi | cursor | grok | opencode | antigravity
 	Root  string
 	Path  string
 }
@@ -144,6 +144,14 @@ func Roots(cfg config.Client, env func(string) string, home string) []Root {
 		roots = append(roots, Root{Agent: "opencode", Dir: filepath.Join(home, ".local", "share", "opencode"), Optional: true})
 	}
 
+	// Antigravity writes full JSONL transcripts under
+	// brain/<id>/.system_generated/logs/transcript_full.jsonl in both T3 Code's
+	// per-provider directory and standalone ~/.gemini/antigravity.
+	roots = append(roots,
+		Root{Agent: "antigravity", Dir: filepath.Join(home, ".t3", "userdata", "providers", "antigravity"), Optional: true},
+		Root{Agent: "antigravity", Dir: filepath.Join(home, ".gemini", "antigravity", "brain"), Optional: true},
+	)
+
 	for _, r := range cfg.ExtraRoots {
 		roots = append(roots, Root{Agent: r.Agent, Dir: r.Path, FollowRootLink: r.FollowRootLink})
 	}
@@ -200,8 +208,23 @@ func Matches(agent, path string) bool {
 		return name == "updates.jsonl"
 	case "claude":
 		return !claudeWorkflowJournal(path)
+	case "antigravity":
+		return antigravityTranscript(path)
 	}
 	return true
+}
+
+// antigravityTranscript reports Antigravity's full session transcript:
+// .../<conversation-id>/.system_generated/logs/transcript_full.jsonl.
+// Compact transcript.jsonl (which truncates bulky fields) and chunked copies
+// under logs/chunks/ are excluded so each conversation ingests once.
+func antigravityTranscript(path string) bool {
+	parts := strings.Split(filepath.ToSlash(path), "/")
+	n := len(parts)
+	return n >= 3 &&
+		parts[n-1] == "transcript_full.jsonl" &&
+		parts[n-2] == "logs" &&
+		parts[n-3] == ".system_generated"
 }
 
 // claudeWorkflowJournal reports Claude Code's workflow orchestration log:

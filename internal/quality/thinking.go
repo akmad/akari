@@ -69,11 +69,12 @@ const (
 // entry on purpose: its transcript never separates reasoning from answer text, so a Cursor
 // turn records no thinking bytes for a divisor to act on.
 var thinkingBytesPerToken = map[string]float64{
-	"claude":   10.7,
-	"codex":    14.2,
-	"pi":       4.0,
-	"grok":     4.0,
-	"opencode": 4.0,
+	"claude":      10.7,
+	"codex":       14.2,
+	"pi":          4.0,
+	"grok":        4.0,
+	"opencode":    4.0,
+	"antigravity": 4.0,
 }
 
 // ThinkingCalibratedAgents returns the agents with a measured bytes-per-token

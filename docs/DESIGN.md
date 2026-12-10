@@ -739,6 +739,12 @@ Per-agent specifics the parser must handle:
   session keeps its own token ledger. Token usage is per assistant message
   (`data.tokens`); `providerID` and `modelID` form the pricing identity.
   Reasoning may be plaintext, an encrypted xAI blob, or both.
+- **Antigravity** (`~/.t3/userdata/providers/antigravity/*/antigravity-acp/brain/*/.system_generated/logs/transcript_full.jsonl`
+  and `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript_full.jsonl`):
+  append-only JSONL trajectory steps (`USER_INPUT`, `SYSTEM_MESSAGE`,
+  `PLANNER_RESPONSE` with model, plaintext thinking, tool calls, and token
+  usage, and `GENERIC` tool outputs). Working directory is resolved read-only
+  from `workspace_uris` in the sibling `conversation_summaries.db`.
 
 Token usage is normalized across agents into one shape: input, output,
 cache-write (cache creation), cache-read, reasoning.
@@ -1345,6 +1351,9 @@ see Config):
 - Grok: `~/.grok/sessions/<url-encoded cwd>/*/updates.jsonl`, `GROK_HOME`.
 - OpenCode: `~/.local/share/opencode/opencode.db`, `OPENCODE_DATA_DIR` or
   `OPENCODE_DB` (and `XDG_DATA_HOME/opencode` when that is set).
+- Antigravity: `~/.t3/userdata/providers/antigravity` (T3 Code provider root)
+  and `~/.gemini/antigravity/brain` (standalone), matching
+  `.../.system_generated/logs/transcript_full.jsonl`.
 
 Extra or non-standard roots are added through the config file, not through new
 environment variables.
@@ -1675,7 +1684,7 @@ cmd/
   akari/            # client binary
   akari-server/     # server binary (plus sweep, reparse, dev-seed subcommands)
 internal/
-  parser/           # claude, codex, pi, cursor, grok, opencode parsers + normalized types (shared)
+  parser/           # claude, codex, pi, cursor, grok, opencode, antigravity parsers + normalized types (shared)
   casenc/           # client-side CAS body encoder (zstd policy, deterministic)
   gitremote/        # remote URL canonicalization
   pricing/          # compiled-in rate table + cost computation

@@ -244,7 +244,7 @@ type Reducer struct {
 // NewReducer returns a Reducer for one session of the given agent.
 func NewReducer(agent Agent) (*Reducer, error) {
 	switch agent {
-	case AgentClaude, AgentCodex, AgentPi, AgentCursor, AgentGrok, AgentOpenCode:
+	case AgentClaude, AgentCodex, AgentPi, AgentCursor, AgentGrok, AgentOpenCode, AgentAntigravity:
 		return &Reducer{agent: agent, r: reducer{lastUsageOffset: -1}}, nil
 	default:
 		return nil, fmt.Errorf("unknown agent %q", agent)
@@ -269,6 +269,8 @@ func (x *Reducer) Feed(region []byte, baseOffset int64) error {
 		return x.r.reduceGrok(region, baseOffset)
 	case AgentOpenCode:
 		return x.r.reduceOpenCode(region, baseOffset)
+	case AgentAntigravity:
+		return x.r.reduceAntigravity(region, baseOffset)
 	default:
 		return fmt.Errorf("unknown agent %q", x.agent)
 	}
@@ -340,6 +342,12 @@ type reducer struct {
 	// flushes the run (see flushGrokUser). Empty for other agents.
 	grokUser   []string
 	grokUserTS time.Time
+
+	// antigravityPending holds the synthetic CallUIDs of tool calls emitted by
+	// the most recent Antigravity PLANNER_RESPONSE awaiting positional GENERIC
+	// tool-output steps. Cleared on the next USER_INPUT, SYSTEM_MESSAGE, or
+	// PLANNER_RESPONSE. Empty for other agents.
+	antigravityPending []string
 
 	// seenAttach dedups attachments by their content key within this region so the
 	// same image carried by more than one event (a Codex image_generation_call and

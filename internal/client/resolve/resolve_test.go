@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jssblck/akari/internal/client/discover"
+	_ "modernc.org/sqlite"
 )
 
 func writeFile(t *testing.T, dir, name, content string) string {
@@ -851,5 +853,75 @@ func TestPeekHeaderGrok(t *testing.T) {
 	}
 	if sh.SourceID != "019f-2" || sh.Cwd != "/home/grace/app" {
 		t.Errorf("subagent header = %+v", sh)
+	}
+}
+
+func TestPeekHeaderAntigravity(t *testing.T) {
+	root := t.TempDir()
+	appData := filepath.Join(root, "hash-1", "antigravity-acp")
+	const convID = "ed7e8b3f-4eec-48db-9b6d-a893f52b7d9c"
+	logDir := filepath.Join(appData, "brain", convID, ".system_generated", "logs")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-10T11:32:11Z","content":"hello"}` + "\n"
+	path := filepath.Join(logDir, "transcript_full.jsonl")
+	if err := os.WriteFile(path, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create sibling conversation_summaries.db with URL-encoded workspace URI.
+	dbPath := filepath.Join(appData, "conversation_summaries.db")
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT NOT NULL)`); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO conversation_summaries (conversation_id, workspace_uris) VALUES (?, ?)`,
+		convID, `["file:///home/grace/my%20app"]`); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	db.Close()
+
+	h, err := PeekHeader(discover.File{Agent: "antigravity", Root: root, Path: path})
+	if err != nil {
+		t.Fatalf("PeekHeader antigravity: %v", err)
+	}
+	if h.SourceID != convID {
+		t.Errorf("SourceID = %q, want %q", h.SourceID, convID)
+	}
+	if h.Cwd != "/home/grace/my app" {
+		t.Errorf("Cwd = %q, want %q", h.Cwd, "/home/grace/my app")
+	}
+
+	// Missing conversation_summaries.db resolves cleanly with empty Cwd (orphaned).
+	const convID2 = "11111111-2222-3333-4444-555555555555"
+	logDir2 := filepath.Join(root, "hash-2", "antigravity-acp", "brain", convID2, ".system_generated", "logs")
+	if err := os.MkdirAll(logDir2, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path2 := filepath.Join(logDir2, "transcript_full.jsonl")
+	if err := os.WriteFile(path2, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h2, err := PeekHeader(discover.File{Agent: "antigravity", Root: root, Path: path2})
+	if err != nil {
+		t.Fatalf("PeekHeader without DB: %v", err)
+	}
+	if h2.SourceID != convID2 || h2.Cwd != "" {
+		t.Errorf("header without DB = %+v, want SourceID=%q Cwd=%q", h2, convID2, "")
+	}
+
+	// Non-antigravity JSONL is rejected with errNotSession.
+	junkPath := filepath.Join(logDir2, "junk.jsonl")
+	if err := os.WriteFile(junkPath, []byte(`{"foo":"bar"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PeekHeader(discover.File{Agent: "antigravity", Root: root, Path: junkPath}); !errors.Is(err, errNotSession) {
+		t.Errorf("non-session error = %v, want errNotSession", err)
 	}
 }

@@ -546,4 +546,10 @@ package parse
 // at $1.10/$3.30 with $0.033 cached input and $1.375 cache writes. Rebuild
 // existing sessions so any already reported get a cost. No golden fixture uses
 // this model.
-const Epoch = 54
+//
+// Epoch 54 -> 55: add the Antigravity session format (internal/parser/antigravity.go),
+// plaintext observed-thinking calibration ("antigravity": 4.0), and PascalCase
+// tool-input projection keys (Path, CommandLine, toolSummary) plus Antigravity
+// tool categories (write_file, edit_file, run_command). Existing golden fixtures
+// do not shift; antigravity gains its own golden snapshot.
+const Epoch = 55

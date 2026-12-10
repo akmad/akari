@@ -134,7 +134,7 @@ const maxSentinelDetail = 2048
 // pattern, WebFetch carries url, WebSearch carries query, Agent carries
 // description, and Skill carries skill. Read, Edit, and Write have none of these
 // keys and keep an empty detail (their chip already shows file_path).
-var detailKeys = []string{"command", "pattern", "url", "query", "description", "skill"}
+var detailKeys = []string{"command", "CommandLine", "pattern", "url", "query", "description", "toolSummary", "skill"}
 
 // SentinelBytes renders the CAS reference that replaces a tool body, for callers
 // outside the package (the client's streaming big-line path) that build a rewritten
@@ -179,7 +179,7 @@ func sentinelBytes(sha string, n int, media, filePath, detail string, isError bo
 // write; "path" is Cursor's spelling; "filePath" is OpenCode's. Every reducer's FilePath projection and
 // both sentinel writers read them through this one list so a lifted line and a
 // raw line always project the same path.
-var filePathKeys = []string{"file_path", "path", "filePath"}
+var filePathKeys = []string{"file_path", "path", "filePath", "Path"}
 
 // sentinelFilePath decides what file_path a body's sentinel carries: the top-level
 // file-path string of a JSON tool input (see filePathKeys), or "" for everything
@@ -359,6 +359,8 @@ func toolBodyFields(agent Agent, line []byte) []bodyField {
 		return grokBodyFields(e)
 	case AgentOpenCode:
 		return opencodeBodyFields(e)
+	case AgentAntigravity:
+		return antigravityBodyFields(e)
 	default:
 		return nil
 	}
@@ -598,6 +600,31 @@ func grokBodyFields(e gjson.Result) []bodyField {
 		out := u.Get("rawOutput")
 		c, media := bodyContent(out)
 		if f, ok := rawField(out, c, media, bodyKindResult); ok {
+			return []bodyField{f}
+		}
+	}
+	return nil
+}
+
+// antigravityBodyFields lifts Antigravity tool bodies: PLANNER_RESPONSE
+// tool_calls[].args (raw JSON inputs) and GENERIC content (tool result text,
+// preserving banner-derived error status on the sentinel).
+func antigravityBodyFields(e gjson.Result) []bodyField {
+	switch e.Get("type").String() {
+	case "PLANNER_RESPONSE":
+		var fields []bodyField
+		for _, tc := range e.Get("tool_calls").Array() {
+			args := tc.Get("args")
+			if f, ok := rawField(args, args.Raw, "application/json", bodyKindInput); ok {
+				fields = append(fields, f)
+			}
+		}
+		return fields
+	case "GENERIC":
+		body := e.Get("content")
+		c, media := bodyContent(body)
+		if f, ok := rawField(body, c, media, bodyKindResult); ok {
+			f.isError = antigravityResultIsErr(body)
 			return []bodyField{f}
 		}
 	}
